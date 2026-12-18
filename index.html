@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>Common Ground — World News</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#172235;--line:#30415b;--text:#f2f5f9;--muted:#b3bfd0;--accent:#f0786b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{padding:25px 20px;background:#121d30;border-bottom:1px solid var(--line)}.wrap{max-width:980px;margin:auto}h1{font-size:clamp(30px,7vw,46px);margin:4px 0;letter-spacing:-.04em}.kicker{color:var(--accent);font-size:11px;font-weight:800;letter-spacing:.14em}.intro{color:var(--muted);max-width:700px;margin:5px 0}
+main{max-width:980px;margin:20px auto;padding:0 15px 50px}.bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}button,input,select{border:1px solid var(--line);border-radius:9px;padding:10px 12px;background:#1a2940;color:var(--text);font:inherit}button{cursor:pointer}button:active{transform:scale(.98)}.go{background:var(--accent);color:#1b1720;border-color:var(--accent);font-weight:800}input{flex:1;min-width:170px}.status{font-size:12px;color:var(--muted);margin:8px 0 15px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:16px;margin:12px 0}h2{font-size:18px;margin:0 0 10px}.filters{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 14px}.chip{font-size:12px;padding:6px 10px;border-radius:20px}.chip.active{background:#f1ce89;color:#1b2230;border-color:#f1ce89;font-weight:800}
+.story{border-top:1px solid var(--line);padding:13px 0}.story:first-child{border-top:0;padding-top:0}.story a{color:var(--text);font-weight:700;text-decoration:none}.story a:hover{color:#f1ce89}.meta{font-size:11px;color:var(--muted);margin:4px 0}.desc{font-size:13px;color:#c8d2df;margin:4px 0 0}.tag{font-size:10px;text-transform:uppercase;letter-spacing:.07em;padding:3px 6px;border-radius:4px;margin-right:6px;background:#34445c;color:#e0e9f4}.war{background:#553633;color:#ffc1b8}.econ{background:#284638;color:#b9edc9}.social{background:#443655;color:#e4caff}.empty{color:var(--muted);padding:18px 0}.small{font-size:12px;color:var(--muted)}.error{color:#ffc1b8}.footer{border-top:1px solid var(--line);padding-top:14px;color:var(--muted);font-size:12px;margin-top:22px}
+</style></head>
+<body>
+<header><div class="wrap"><div class="kicker">INDEPENDENT · INTERNATIONAL · ANTI-WAR</div><h1>COMMON GROUND<span style="color:#f0786b">.</span></h1><p class="intro">World news through a left-wing lens: class, workers, social justice, anti-imperialism and opposition to war. Different perspectives are included; claims are not endorsements.</p></div></header>
+<main>
+<div class="bar"><button class="go" id="refresh">↻ Refresh news</button><select id="interval" aria-label="Refresh frequency"><option value="5">Every 5 minutes</option><option value="10" selected>Every 10 minutes</option><option value="30">Every 30 minutes</option><option value="0">Manual only</option></select><input id="search" placeholder="Search headlines…" aria-label="Search headlines"></div>
+<div class="status" id="status">Starting news feeds…</div>
+<section class="panel"><h2>Today's briefing</h2><div class="small">A selection across war and peace, economics, social justice and global power.</div><div id="briefing" class="empty">Loading…</div></section>
+<section class="panel"><h2>Latest stories</h2><div class="filters" id="filters"><button class="chip active" data-topic="all">All</button><button class="chip" data-topic="war">War & peace</button><button class="chip" data-topic="econ">Economics & labour</button><button class="chip" data-topic="social">Rights & society</button><button class="chip" data-topic="world">Global power</button></div><div id="stories" class="empty">Contacting news feeds…</div></section>
+<section class="panel"><h2>Editorial compass</h2><p class="desc">Who benefits and who pays? What happens to workers, public services and inequality? Who is escalating conflict, supplying weapons or blocking diplomacy? Whose rights and voices are excluded? How do sanctions, debt and great-power rivalry affect ordinary people?</p><p class="desc">Russia and Ukraine coverage includes Russian-state, Ukrainian, anti-war, regional and international perspectives. Government claims from all sides should be independently checked. Criticism of NATO or Western policy is not the same as endorsing Russia's invasion.</p></section>
+<section class="panel"><h2>Feed diagnostics</h2><div class="small" id="diagnostics">Waiting for results…</div></section>
+<div class="footer">This page uses public Google News RSS search feeds via a third-party RSS conversion service. It needs internet access. Summaries are publisher snippets, not AI-written analysis; open the original report to verify context, evidence and updates.</div>
+</main>
+<script>
+const queries=[
+["War & peace","Ukraine Russia peace talks ceasefire NATO war antiwar","war"],
+["Economics & labour","workers unions strike wages inequality austerity socialism economy","econ"],
+["Rights & society","human rights feminism LGBTQ racism migration civil liberties","social"],
+["Global power","Palestine Global South Africa Latin America China sanctions imperialism","world"],
+["Independent left","Jacobin Common Dreams Democracy Now workers international news","econ"],
+["Russian perspective","Russia Ukraine Kremlin Russian foreign ministry analysis","war"],
+["Ukraine perspective","Ukraine Russia Ukrainian news diplomacy civilians","war"],
+["Anti-war policy","Responsible Statecraft Antiwar.com military intervention diplomacy","war"]
+];
+let all=[],topic="all",timer=null;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function strip(s){let d=document.createElement("div");d.innerHTML=s||"";return(d.textContent||"").replace(/\s+/g," ").trim()}
+function googleFeed(q){return "https://news.google.com/rss/search?q="+encodeURIComponent(q)+"&hl=en-IE&gl=IE&ceid=IE:en"}
+function classify(s,fallback){let t=s.toLowerCase();if(/war|missile|weapon|military|nato|ukraine|russia|kremlin|ceasefire|peace talk|gaza|israel|palestin|bomb|sanction/.test(t))return"war";if(/worker|union|strike|wage|labor|labour|capital|billionaire|inequal|tax|poverty|inflation|austerity|socialis|econom|corporat/.test(t))return"econ";if(/women|femin|lgbt|trans|racis|migrant|refugee|rights|protest|police|indigenous|climate|abortion/.test(t))return"social";return fallback||"world"}
+function dateText(s){let d=new Date(s);return isNaN(d)?"Date unavailable":d.toLocaleString(undefined,{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})}
+async function getFeed(q){
+ let rss=googleFeed(q[1]), api="https://api.rss2json.com/v1/api.json?rss_url="+encodeURIComponent(rss);
+ let ctl=new AbortController(),timeout=setTimeout(()=>ctl.abort(),16000);
+ try{
+  let res=await fetch(api,{signal:ctl.signal,cache:"no-store"});if(!res.ok)throw Error("RSS converter HTTP "+res.status);
+  let data=await res.json();if(data.status!=="ok")throw Error(data.message||"Converter could not read feed");
+  return(data.items||[]).slice(0,12).map(x=>({title:strip(x.title),desc:strip(x.description||x.content).slice(0,480),url:x.link,date:x.pubDate,feed:q[0],topic:classify(x.title+" "+x.description,q[2])}));
+ }finally{clearTimeout(timeout)}
+}
+function drawStory(x){return `<article class="story"><span class="tag ${x.topic}">${x.topic==="war"?"War & peace":x.topic==="econ"?"Economics & labour":x.topic==="social"?"Rights & society":"Global power"}</span><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.title)}</a><div class="meta">${esc(x.feed)} · ${esc(dateText(x.date))}</div>${x.desc?`<p class="desc">${esc(x.desc)}</p>`:""}</article>`}
+function render(){
+ let q=$("#search").value.toLowerCase(),list=all.filter(x=>(topic==="all"||x.topic===topic)&&(`${x.title} ${x.desc} ${x.feed}`).toLowerCase().includes(q));
+ $("#stories").innerHTML=list.length?list.slice(0,90).map(drawStory).join(""):'<div class="empty">No matching stories. Try another filter or search.</div>';
+ let pick=[...all.filter(x=>x.topic==="war").slice(0,2),...all.filter(x=>x.topic==="econ").slice(0,1),...all.filter(x=>x.topic==="social").slice(0,1),...all.filter(x=>x.topic==="world").slice(0,1)];
+ let seen=new Set();pick=pick.filter(x=>{if(seen.has(x.url))return false;seen.add(x.url);return true});
+ $("#briefing").innerHTML=pick.length?pick.map(drawStory).join(""):'<div class="empty">No headlines received. Check the diagnostics below.</div>';
+}
+async function refresh(){
+ $("#refresh").disabled=true;$("#status").textContent="Loading headlines — this can take a little while…";
+ $("#diagnostics").textContent="Checking each news search feed…";
+ let results=await Promise.allSettled(queries.map(getFeed)),ok=0,errs=[];
+ let combined=[];results.forEach((r,i)=>{if(r.status==="fulfilled"){ok++;combined.push(...r.value)}else errs.push(queries[i][0]+": "+(r.reason?.message||"request failed"))});
+ let seen=new Set();all=combined.filter(x=>x.title&&x.url&&!seen.has(x.url)&&seen.add(x.url)).sort((a,b)=>new Date(b.date)-new Date(a.date));
+ $("#status").textContent=`${all.length} headlines loaded · ${ok}/${queries.length} feeds responding · checked ${new Date().toLocaleTimeString()}`;
+ $("#diagnostics").innerHTML=errs.length?`<span class="error">${esc(errs.join(" | "))}</span>`:`All ${ok} feeds responded successfully.`;
+ if(!all.length)$("#diagnostics").innerHTML+='<p class="error">If every feed fails, Safari or your network may be blocking the public RSS conversion service. Try opening this page in Chrome, or use the hosted version of the dashboard.</p>';
+ render();$("#refresh").disabled=false;
+}
+$("#refresh").addEventListener("click",refresh);$("#search").addEventListener("input",render);
+$("#filters").addEventListener("click",e=>{let b=e.target.closest("[data-topic]");if(!b)return;topic=b.dataset.topic;document.querySelectorAll(".chip").forEach(x=>x.classList.toggle("active",x===b));render()});
+function schedule(){if(timer)clearInterval(timer);let n=Number($("#interval").value);if(n)timer=setInterval(refresh,n*60000)}
+$("#interval").addEventListener("change",schedule);schedule();refresh();
+</script></body></html>
